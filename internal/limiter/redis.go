@@ -67,7 +67,6 @@ return {allowed, remaining, reset_ms, retry_ms, math.max(0, reset_ms - now)}
 
 const slidingWindowScript = `
 local key = KEYS[1]
-local sequence_key = key .. ':sequence'
 local limit = tonumber(ARGV[1])
 local window_ms = tonumber(ARGV[2])
 local ttl_ms = tonumber(ARGV[3])
@@ -79,14 +78,12 @@ local count = redis.call('ZCARD', key)
 local allowed = 0
 
 if count < limit then
-  local sequence = redis.call('INCR', sequence_key)
-  redis.call('ZADD', key, now, tostring(now) .. '-' .. tostring(sequence))
+  redis.call('ZADD', key, now, tostring(now) .. '-' .. tostring(count + 1))
   count = count + 1
   allowed = 1
 end
 
 redis.call('PEXPIRE', key, ttl_ms)
-redis.call('PEXPIRE', sequence_key, ttl_ms)
 
 local oldest = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
 local reset_ms = now + window_ms
@@ -111,6 +108,8 @@ func (s *redisStore) Allow(ctx context.Context, key string, cfg Config) (Result,
 	if cfg.Limit <= 0 || cfg.Window <= 0 {
 		return Result{}, fmt.Errorf("limit and window must be positive")
 	}
+
+	key = "rate-limit:" + string(s.algorithm) + ":" + key
 
 	windowMS := cfg.Window.Milliseconds()
 	if windowMS < 1 {
