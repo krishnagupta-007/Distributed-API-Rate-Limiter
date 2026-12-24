@@ -2,10 +2,11 @@ package middleware
 
 import (
 	"fmt"
-		"net/http"
+	"net/http"
 	"strconv"
 	"strings"
-	
+	"time"
+
 	"github.com/gin-gonic/gin"
 
 	"github.com/krishnagupta-007/Distributed-API-Rate-Limiter/internal/limiter"
@@ -49,7 +50,7 @@ func RateLimit(store limiter.Store, cfg limiter.Config) gin.HandlerFunc {
 		c.Header("X-RateLimit-Reset", strconv.FormatInt(result.ResetAt.Unix(), 10))
 
 		if !result.Allowed {
-			retrySeconds := int64(math.Ceil(result.RetryAfter.Seconds()))
+			retrySeconds := int64((result.RetryAfter + time.Second - 1) / time.Second)
 			if retrySeconds < 1 {
 				retrySeconds = 1
 			}
