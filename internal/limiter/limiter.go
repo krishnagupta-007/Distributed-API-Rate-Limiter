@@ -16,6 +16,7 @@ type Result struct {
 	Allowed    bool
 	Remaining  int
 	ResetAt    time.Time
+	ResetAfter time.Duration
 	RetryAfter time.Duration
 }
 
