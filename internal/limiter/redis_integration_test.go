@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"testing"
 	"sync"
 	"sync/atomic"
+	"testing"
 	"time"
 
 	"github.com/redis/go-redis/v9"
