@@ -2,9 +2,11 @@ package middleware
 
 import (
 	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -17,7 +19,7 @@ import (
 func RateLimit(store limiter.Store, cfg limiter.Config) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		identity := ""
-		if value, exists := c.Get("api_key_id"); exists {
+		if value, exists := c.Get("api_key_id"); exists && value != nil {
 			identity = strings.TrimSpace(fmt.Sprint(value))
 		}
 		if identity == "" {
@@ -36,23 +38,24 @@ func RateLimit(store limiter.Store, cfg limiter.Config) gin.HandlerFunc {
 			return
 		}
 
+		resetSeconds := int64(math.Ceil(time.Until(result.ResetAt).Seconds()))
+		if resetSeconds < 0 {
+			resetSeconds = 0
+		}
 		c.Header("RateLimit-Limit", strconv.Itoa(cfg.Limit))
 		c.Header("RateLimit-Remaining", strconv.Itoa(result.Remaining))
-		c.Header("RateLimit-Reset", strconv.FormatInt(result.ResetAt.Unix(), 10))
-		// Keep legacy headers for clients that still consume them.
+		c.Header("RateLimit-Reset", strconv.FormatInt(resetSeconds, 10))
+		// Legacy X-RateLimit-Reset convention uses a Unix timestamp.
 		c.Header("X-RateLimit-Limit", strconv.Itoa(cfg.Limit))
 		c.Header("X-RateLimit-Remaining", strconv.Itoa(result.Remaining))
 		c.Header("X-RateLimit-Reset", strconv.FormatInt(result.ResetAt.Unix(), 10))
 
 		if !result.Allowed {
-			retrySeconds := int(result.RetryAfter.Seconds())
-			if result.RetryAfter > 0 && retrySeconds == 0 {
-				retrySeconds = 1
-			}
+			retrySeconds := int64(math.Ceil(result.RetryAfter.Seconds()))
 			if retrySeconds < 1 {
 				retrySeconds = 1
 			}
-			c.Header("Retry-After", strconv.Itoa(retrySeconds))
+			c.Header("Retry-After", strconv.FormatInt(retrySeconds, 10))
 			c.JSON(http.StatusTooManyRequests, gin.H{"error": "rate limit exceeded"})
 			c.Abort()
 			return
