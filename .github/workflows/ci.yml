@@ -30,6 +30,8 @@ jobs:
         with:
           go-version: '1.23'
           cache: true
+      - name: Check Go formatting
+        run: test -z "$(gofmt -l .)"
       - name: Download dependencies
         run: go mod download
       - name: Run tests
@@ -38,3 +40,5 @@ jobs:
           REDIS_TEST_ADDR: localhost:6379
       - name: Build
         run: go build ./...
+      - name: Build container image
+        run: docker build -t distributed-api-rate-limiter:ci .
