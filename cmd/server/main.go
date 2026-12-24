@@ -51,18 +51,24 @@ func run() error {
 	}
 	cfg := limiter.Config{Limit: limit, Window: time.Duration(windowSeconds) * time.Second}
 
+	algorithmName := env("RATE_LIMIT_ALGORITHM", "token_bucket")
 	var store limiter.Store
-	switch env("RATE_LIMIT_ALGORITHM", "token_bucket") {
+	switch algorithmName {
 	case "token_bucket":
 		store = limiter.NewTokenBucket(client)
 	case "sliding_window":
 		store = limiter.NewSlidingWindow(client)
 	default:
-		return fmt.Errorf("unsupported RATE_LIMIT_ALGORITHM %q (use token_bucket or sliding_window)", env("RATE_LIMIT_ALGORITHM", "token_bucket"))
+		return fmt.Errorf("unsupported RATE_LIMIT_ALGORITHM %q (use token_bucket or sliding_window)", algorithmName)
 	}
 
 	gin.SetMode(env("GIN_MODE", gin.ReleaseMode))
 	router := gin.New()
+	// Do not trust forwarded client-IP headers by default. Configure trusted
+	// proxies explicitly when deploying behind a known reverse proxy.
+	if err := router.SetTrustedProxies(nil); err != nil {
+		return fmt.Errorf("configure trusted proxies: %w", err)
+	}
 	router.Use(gin.Logger(), gin.Recovery())
 	router.GET("/health", func(c *gin.Context) {
 		ctx, cancel := context.WithTimeout(c.Request.Context(), time.Second)
@@ -89,7 +95,7 @@ func run() error {
 	serverErrors := make(chan error, 1)
 	go func() {
 		log.Printf("rate limiter listening on %s (algorithm=%s, limit=%d, window=%s)",
-			server.Addr, env("RATE_LIMIT_ALGORITHM", "token_bucket"), cfg.Limit, cfg.Window)
+			server.Addr, algorithmName, cfg.Limit, cfg.Window)
 		serverErrors <- server.ListenAndServe()
 	}()
 
