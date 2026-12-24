@@ -2,12 +2,10 @@ package middleware
 
 import (
 	"fmt"
-	"math"
-	"net/http"
+		"net/http"
 	"strconv"
 	"strings"
-	"time"
-
+	
 	"github.com/gin-gonic/gin"
 
 	"github.com/krishnagupta-007/Distributed-API-Rate-Limiter/internal/limiter"
@@ -38,7 +36,7 @@ func RateLimit(store limiter.Store, cfg limiter.Config) gin.HandlerFunc {
 			return
 		}
 
-		resetSeconds := int64(math.Ceil(time.Until(result.ResetAt).Seconds()))
+		resetSeconds := int64((result.ResetAfter + time.Second - 1) / time.Second)
 		if resetSeconds < 0 {
 			resetSeconds = 0
 		}
