@@ -88,7 +88,7 @@ func TestRedisAlgorithmsAreAtomicUnderConcurrency(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			key := fmt.Sprintf("rate-limiter-concurrency:%s:%d", test.name, time.Now().UnixNano())
-			cfg := Config{Limit: 10, Window: 10 * time.Second}
+			cfg := Config{Limit: 10, Window: 10 * time.Minute}
 			var allowed atomic.Int64
 			var wg sync.WaitGroup
 			for i := 0; i < 100; i++ {
