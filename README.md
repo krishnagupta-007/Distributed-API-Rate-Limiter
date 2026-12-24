@@ -23,7 +23,7 @@ Start Redis, then run the API:
 
 ```bash
 docker compose up -d redis
-go mod download
+go mod tidy
 go run ./cmd/server
 ```
 
