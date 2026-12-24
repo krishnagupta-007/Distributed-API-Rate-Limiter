@@ -62,7 +62,7 @@ local retry_ms = 0
 if allowed == 0 then
   retry_ms = math.ceil((1 - tokens) / refill_per_ms)
 end
-return {allowed, remaining, reset_ms, retry_ms}
+return {allowed, remaining, reset_ms, retry_ms, math.max(0, reset_ms - now)}
 `
 
 const slidingWindowScript = `
@@ -98,7 +98,7 @@ if #oldest == 2 then
   end
 end
 
-return {allowed, math.max(0, limit - count), reset_ms, retry_ms}
+return {allowed, math.max(0, limit - count), reset_ms, retry_ms, math.max(0, reset_ms - now)}
 `
 
 func (s *redisStore) Allow(ctx context.Context, key string, cfg Config) (Result, error) {
@@ -135,7 +135,7 @@ func (s *redisStore) Allow(ctx context.Context, key string, cfg Config) (Result,
 	if err != nil {
 		return Result{}, fmt.Errorf("execute %s rate-limit script: %w", s.algorithm, err)
 	}
-	if len(values) != 4 {
+	if len(values) != 5 {
 		return Result{}, fmt.Errorf("unexpected Redis limiter response: got %d values", len(values))
 	}
 
@@ -155,11 +155,16 @@ func (s *redisStore) Allow(ctx context.Context, key string, cfg Config) (Result,
 	if err != nil {
 		return Result{}, err
 	}
+	resetAfterMS, err := redisInt64(values[4])
+	if err != nil {
+		return Result{}, err
+	}
 
 	return Result{
 		Allowed:    allowed == 1,
 		Remaining:  remaining,
 		ResetAt:    time.UnixMilli(resetMS),
+		ResetAfter: time.Duration(resetAfterMS) * time.Millisecond,
 		RetryAfter: time.Duration(retryMS) * time.Millisecond,
 	}, nil
 }
